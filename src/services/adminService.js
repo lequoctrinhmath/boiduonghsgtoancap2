@@ -18,9 +18,20 @@ export async function invokeManageStudent(payload) {
     body: payload,
   })
   if (error) {
+    let detailedMsg = error.message
+    try {
+      if (error.context && typeof error.context.json === 'function') {
+        const body = await error.context.json()
+        if (body?.error || body?.message) {
+          detailedMsg = body.error || body.message
+        }
+      }
+    } catch {
+      // Bỏ qua nếu response không phải JSON
+    }
     throw new Error(
-      error.message ||
-        'Không thể gọi Edge Function manage-student. Hãy đảm bảo đã deploy function lên Supabase.'
+      detailedMsg ||
+        'Không thể gọi Edge Function manage-student. Hãy kiểm tra lại Supabase Edge Function.'
     )
   }
   if (data?.error) {
