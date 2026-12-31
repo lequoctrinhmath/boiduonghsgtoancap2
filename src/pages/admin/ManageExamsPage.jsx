@@ -21,6 +21,7 @@ import { LEARNING_LEVELS } from '../../utils/constants'
 export default function ManageExamsPage() {
   const { user } = useAuth()
   const [grades, setGrades] = useState([])
+  const [selectedGradeId, setSelectedGradeId] = useState('')
   const [topics, setTopics] = useState([])
   const [questions, setQuestions] = useState([])
   const [exams, setExams] = useState([])
@@ -43,7 +44,7 @@ export default function ManageExamsPage() {
   const [examDuration, setExamDuration] = useState('30')
   const [selectedQIds, setSelectedQIds] = useState([])
 
-  const loadAll = async () => {
+  const loadAll = async (overrideGradeId) => {
     const [gList, qList, eList] = await Promise.all([
       fetchGrades(),
       fetchAllQuestionsAdmin(),
@@ -52,11 +53,15 @@ export default function ManageExamsPage() {
     setGrades(gList)
     setQuestions(qList)
     setExams(eList)
-    const g7 = gList.find((g) => g.level === 7) || gList[0]
-    if (g7) {
-      const tList = await fetchTopicsByGradeAdmin(g7.id)
+    const targetGId =
+      overrideGradeId ||
+      selectedGradeId ||
+      String((gList.find((g) => g.level === 7) || gList[0])?.id || '')
+    if (targetGId) {
+      setSelectedGradeId(targetGId)
+      const tList = await fetchTopicsByGradeAdmin(Number(targetGId))
       setTopics(tList)
-      setQTopicId((prev) => prev || tList[0]?.id || '')
+      setQTopicId(tList[0]?.id || '')
     }
   }
 
@@ -70,6 +75,7 @@ export default function ManageExamsPage() {
         setExams(eList)
         const g7 = gList.find((g) => g.level === 7) || gList[0]
         if (g7) {
+          setSelectedGradeId(String(g7.id))
           const tList = await fetchTopicsByGradeAdmin(g7.id)
           if (!active) return
           setTopics(tList)
@@ -81,6 +87,13 @@ export default function ManageExamsPage() {
       active = false
     }
   }, [])
+
+  const handleGradeChange = async (newGradeId) => {
+    setSelectedGradeId(newGradeId)
+    const tList = await fetchTopicsByGradeAdmin(Number(newGradeId))
+    setTopics(tList)
+    setQTopicId(tList[0]?.id || '')
+  }
 
   const handleCreateQuestion = async (e) => {
     e.preventDefault()
@@ -126,11 +139,10 @@ export default function ManageExamsPage() {
 
   const handleCreateExam = async (e) => {
     e.preventDefault()
-    if (!examTitle.trim() || selectedQIds.length === 0) return
-    const g7 = grades.find((g) => g.level === 7) || grades[0]
+    if (!examTitle.trim() || selectedQIds.length === 0 || !selectedGradeId) return
     await createExamWithQuestions({
       examPayload: {
-        grade_id: g7.id,
+        grade_id: Number(selectedGradeId),
         title: examTitle.trim(),
         duration_minutes: Number(examDuration) || 30,
         total_points: 10,
@@ -142,21 +154,35 @@ export default function ManageExamsPage() {
     setExamTitle('')
     setSelectedQIds([])
     setMsg('Đã tạo và phát hành đề thi thử mới.')
-    await loadAll()
+    await loadAll(selectedGradeId)
   }
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-2.5">
-        <FileQuestion className="h-6 w-6 text-brand-green" />
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-slate-900">
-            Ngân hàng Câu hỏi & Đề thi thử
-          </h1>
-          <p className="text-sm text-slate-600">
-            Thêm câu hỏi chuẩn KaTeX, sau đó tích chọn câu hỏi để ghép thành đề thi bấm giờ.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <FileQuestion className="h-6 w-6 text-brand-green" />
+          <div>
+            <h1 className="font-display text-2xl font-extrabold text-slate-900">
+              Ngân hàng Câu hỏi & Đề thi thử
+            </h1>
+            <p className="text-sm text-slate-600">
+              Thêm câu hỏi chuẩn KaTeX, sau đó tích chọn câu hỏi để ghép thành đề thi bấm giờ.
+            </p>
+          </div>
         </div>
+
+        <select
+          value={selectedGradeId}
+          onChange={(e) => handleGradeChange(e.target.value)}
+          className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-800 focus:border-brand-green focus:outline-none"
+        >
+          {grades.map((g) => (
+            <option key={g.id} value={g.id}>
+              Lớp {g.level}
+            </option>
+          ))}
+        </select>
       </div>
 
       {msg && (

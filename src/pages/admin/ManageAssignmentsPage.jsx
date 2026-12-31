@@ -17,6 +17,8 @@ export default function ManageAssignmentsPage() {
   const { user } = useAuth()
   const [assignments, setAssignments] = useState([])
   const [students, setStudents] = useState([])
+  const [grades, setGrades] = useState([])
+  const [selectedGradeId, setSelectedGradeId] = useState('')
   const [topics, setTopics] = useState([])
 
   const [title, setTitle] = useState('')
@@ -49,8 +51,10 @@ export default function ManageAssignmentsPage() {
         if (!active) return
         setAssignments(aList)
         setStudents(sList)
+        setGrades(gList)
         const g7 = gList.find((g) => g.level === 7) || gList[0]
         if (g7) {
+          setSelectedGradeId(String(g7.id))
           const tList = await fetchTopicsByGradeAdmin(g7.id)
           if (!active) return
           setTopics(tList)
@@ -62,6 +66,13 @@ export default function ManageAssignmentsPage() {
       active = false
     }
   }, [])
+
+  const handleGradeChange = async (newGradeId) => {
+    setSelectedGradeId(newGradeId)
+    const tList = await fetchTopicsByGradeAdmin(Number(newGradeId))
+    setTopics(tList)
+    setTopicId(tList[0]?.id || '')
+  }
 
   const toggleStudent = (id) => {
     setSelectedStudents((prev) =>
@@ -135,7 +146,18 @@ export default function ManageAssignmentsPage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <select
+            value={selectedGradeId}
+            onChange={(e) => handleGradeChange(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold"
+          >
+            {grades.map((g) => (
+              <option key={g.id} value={g.id}>
+                Lớp {g.level}
+              </option>
+            ))}
+          </select>
           <select
             value={topicId}
             onChange={(e) => setTopicId(e.target.value)}

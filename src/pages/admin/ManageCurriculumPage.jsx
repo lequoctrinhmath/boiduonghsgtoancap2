@@ -338,7 +338,7 @@ export default function ManageCurriculumPage() {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
                 />
                 {coreKnowledge && (
-                  <div className="mt-2 rounded-xl bg-brand-green-light/50 border border-green-200 p-3 text-xs">
+                  <div className="mt-2 rounded-xl bg-brand-green-light/50 border border-green-200 p-3 text-xs whitespace-pre-line">
                     <span className="font-bold text-brand-green block mb-1">Xem trước KaTeX:</span>
                     <MathRenderer content={coreKnowledge} />
                   </div>

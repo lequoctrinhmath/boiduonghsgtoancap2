@@ -18,11 +18,12 @@ import {
 } from '../../services/studentService'
 
 /**
- * Trang chủ Học sinh (Kết nối dữ liệu thật từ Supabase).
+ * Trang chủ Học sinh (Hỗ trợ chuyển đổi bộ lọc Khối lớp 6–9).
  */
 export default function HomePage() {
   const { user, profile } = useAuth()
   const [grades, setGrades] = useState([])
+  const [selectedGradeId, setSelectedGradeId] = useState(null)
   const [topics, setTopics] = useState([])
   const [assignments, setAssignments] = useState([])
   const [stats, setStats] = useState({
@@ -37,38 +38,48 @@ export default function HomePage() {
     if (!user) return
     let active = true
 
-    async function loadDashboard() {
-      try {
-        const gradeList = await fetchGrades()
-        const activeGrade =
+    Promise.all([
+      fetchGrades(),
+      fetchStudentAssignments(user.id),
+      fetchStudentDashboardStats(user.id),
+    ])
+      .then(([gradeList, assignmentList, dashStats]) => {
+        if (!active) return
+        setGrades(gradeList)
+        setAssignments(assignmentList)
+        setStats(dashStats)
+        const defaultGrade =
           gradeList.find((g) => g.id === profile?.grade_id) ||
           gradeList.find((g) => g.is_active) ||
           gradeList[0]
-
-        const [topicList, assignmentList, dashStats] = await Promise.all([
-          activeGrade ? fetchTopicsWithProgress(activeGrade.id, user.id) : [],
-          fetchStudentAssignments(user.id),
-          fetchStudentDashboardStats(user.id),
-        ])
-
-        if (!active) return
-        setGrades(gradeList)
-        setTopics(topicList)
-        setAssignments(assignmentList)
-        setStats(dashStats)
-      } catch (err) {
-        console.error('Lỗi tải trang chủ:', err)
-      } finally {
+        if (defaultGrade) setSelectedGradeId(defaultGrade.id)
+      })
+      .catch((err) => console.error('Lỗi tải trang chủ:', err))
+      .finally(() => {
         if (active) setLoading(false)
-      }
-    }
+      })
 
-    loadDashboard()
     return () => {
       active = false
     }
   }, [user, profile?.grade_id])
 
+  useEffect(() => {
+    if (!user || !selectedGradeId) return
+    let active = true
+
+    fetchTopicsWithProgress(selectedGradeId, user.id)
+      .then((topicList) => {
+        if (active) setTopics(topicList)
+      })
+      .catch((err) => console.error('Lỗi tải chuyên đề:', err))
+
+    return () => {
+      active = false
+    }
+  }, [user, selectedGradeId])
+
+  const selectedGrade = grades.find((g) => g.id === selectedGradeId)
   const featuredTopics = topics.slice(0, 6)
   const overallProgress =
     topics.length > 0
@@ -98,23 +109,30 @@ export default function HomePage() {
               “Tư duy Toán học không đến từ việc nhớ công thức, mà đến từ sự kiên trì khám phá bản chất từng bài toán.”
             </p>
 
-            {/* Thanh lộ trình 4 khối lớp */}
+            {/* Bộ chọn nhanh 4 khối lớp Cấp 2 */}
             {grades.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] font-semibold">
-                {grades.map((g, idx) => (
-                  <div key={g.id} className="inline-flex items-center gap-1.5">
-                    {idx > 0 && <span className="text-green-200/60">→</span>}
-                    <span
-                      className={
-                        g.is_active
-                          ? 'rounded-md bg-white px-2.5 py-0.5 text-brand-green font-bold shadow-xs'
-                          : 'rounded-md bg-white/10 px-2 py-0.5 text-green-100/80'
-                      }
-                    >
-                      Lớp {g.level} {g.is_active ? '(Đang triển khai)' : ''}
-                    </span>
-                  </div>
-                ))}
+                {grades.map((g, idx) => {
+                  const isSelected = g.id === selectedGradeId
+                  return (
+                    <div key={g.id} className="inline-flex items-center gap-1.5">
+                      {idx > 0 && <span className="text-green-200/60">→</span>}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGradeId(g.id)}
+                        className={`rounded-md px-2.5 py-0.5 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-white text-brand-green font-bold shadow-xs'
+                            : g.is_active
+                            ? 'bg-white/20 text-white hover:bg-white/30'
+                            : 'bg-white/10 text-green-100/70 hover:bg-white/20'
+                        }`}
+                      >
+                        Lớp {g.level} {!g.is_active ? '(Sắp mở)' : ''}
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>
@@ -144,7 +162,6 @@ export default function HomePage() {
 
       {/* Bài tập được giao & Thành tích học tập */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Bài tập được giao */}
         <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
@@ -200,7 +217,6 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* Thành tích học tập */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-4">
@@ -259,7 +275,7 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-brand-green" />
             <h2 className="font-display text-xl font-bold text-slate-900">
-              Các chuyên đề trọng tâm (Lớp 7)
+              Các chuyên đề trọng tâm {selectedGrade ? `(Lớp ${selectedGrade.level})` : ''}
             </h2>
           </div>
           <Link
@@ -273,6 +289,10 @@ export default function HomePage() {
 
         {loading ? (
           <p className="text-sm text-slate-500">Đang tải danh sách chuyên đề...</p>
+        ) : featuredTopics.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            Chưa có chuyên đề nào cho khối lớp này.
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featuredTopics.map((topic) => (

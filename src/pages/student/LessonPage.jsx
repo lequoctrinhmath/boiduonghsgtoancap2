@@ -275,7 +275,7 @@ export default function LessonPage() {
                   2. Kiến thức trọng tâm
                 </h3>
               </div>
-              <div className="text-sm leading-relaxed text-slate-700">
+              <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
                 <MathRenderer content={currentLesson.core_knowledge} />
               </div>
             </section>
@@ -287,7 +287,7 @@ export default function LessonPage() {
                   3. Phương pháp giải
                 </h3>
               </div>
-              <div className="text-sm leading-relaxed text-slate-700">
+              <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
                 <MathRenderer content={currentLesson.solving_methods} />
               </div>
             </section>

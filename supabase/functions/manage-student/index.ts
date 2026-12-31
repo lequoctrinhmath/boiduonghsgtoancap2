@@ -45,11 +45,21 @@ Deno.serve(async (req) => {
     }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey)
-    const { data: callerProfile } = await adminClient
+    const { data: callerProfile, error: callerProfileErr } = await callerClient
       .from('profiles')
       .select('role, is_active')
       .eq('id', caller.id)
       .single()
+
+    if (callerProfileErr) {
+      return new Response(
+        JSON.stringify({ error: `Lỗi kiểm tra quyền: ${callerProfileErr.message}` }),
+        {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      )
+    }
 
     if (!callerProfile || callerProfile.role !== 'admin' || !callerProfile.is_active) {
       return new Response(JSON.stringify({ error: 'Chỉ giáo viên (Admin) mới có quyền thực hiện' }), {
